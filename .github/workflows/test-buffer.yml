@@ -1,0 +1,65 @@
+name: Test Buffer API
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-buffer:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Test Buffer connection
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: |
+          python3 <<'PY'
+          import os
+          import json
+          import urllib.request
+
+          def query_buffer(query):
+              request = urllib.request.Request(
+                  "https://api.buffer.com",
+                  data=json.dumps({"query": query}).encode(),
+                  headers={
+                      "Authorization": "Bearer " + os.environ["BUFFER_API_KEY"],
+                      "Content-Type": "application/json"
+                  }
+              )
+
+              with urllib.request.urlopen(request) as response:
+                  result = json.load(response)
+
+              if result.get("errors"):
+                  raise RuntimeError(result["errors"])
+
+              return result["data"]
+
+          data = query_buffer("""
+          query {
+            account {
+              organizations {
+                id
+                name
+              }
+            }
+          }
+          """)
+
+          for org in data["account"]["organizations"]:
+              org_id = json.dumps(org["id"])
+
+              channels = query_buffer("""
+              query {
+                channels(input: { organizationId: %s }) {
+                  id
+                  name
+                }
+              }
+              """ % org_id)
+
+              print("Connected channels:")
+              print(json.dumps(channels, indent=2))
+
+          print("Buffer API connection successful!")
+          PY
