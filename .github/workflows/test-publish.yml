@@ -1,0 +1,65 @@
+name: Test X Publishing
+
+on:
+  workflow_dispatch:
+
+jobs:
+  publish-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Publish test tweet
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: |
+          python3 <<'PY'
+          import os
+          import json
+          import urllib.request
+
+          query = """
+          mutation {
+            createPost(input: {
+              text: "Curious about the world? Discover fascinating facts and strange mysteries at FactGlitchLab! https://factglitchlab.blogspot.com/ #DidYouKnow #Facts"
+              channelId: "6b0d70878541f09ecbf571a6"
+              schedulingType: automatic
+              mode: shareNow
+            }) {
+              ... on PostActionSuccess {
+                post {
+                  id
+                  text
+                  status
+                }
+              }
+              ... on MutationError {
+                message
+              }
+            }
+          }
+          """
+
+          request = urllib.request.Request(
+              "https://api.buffer.com",
+              data=json.dumps({"query": query}).encode(),
+              headers={
+                  "Authorization": "Bearer " + os.environ["BUFFER_API_KEY"],
+                  "Content-Type": "application/json"
+              }
+          )
+
+          with urllib.request.urlopen(request) as response:
+              result = json.load(response)
+
+          print(json.dumps(result, indent=2))
+
+          if result.get("errors"):
+              raise RuntimeError(result["errors"])
+
+          post = result.get("data", {}).get("createPost", {})
+
+          if not post or not post.get("post"):
+              raise RuntimeError(post)
+
+          print("Buffer accepted the tweet!")
+          PY
