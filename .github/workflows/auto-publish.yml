@@ -1,0 +1,45 @@
+name: FactGlitchLab Auto Publisher
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: factglitchlab-publisher
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Publish Blogger article
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: python automation.py
+
+      - name: Save publishing history
+        run: |
+          git config user.name "FactGlitchLab Bot"
+          git config user.email "bot@users.noreply.github.com"
+
+          if [ -f published.json ]; then
+            git add published.json
+
+            if ! git diff --cached --quiet; then
+              git commit -m "Update publishing history"
+              git push
+            fi
+          fi
